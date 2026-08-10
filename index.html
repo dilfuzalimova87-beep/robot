@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Қадаммен жүретін робот 🤖</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Comic Sans MS', 'Chalkboard SE', 'Segoe UI', sans-serif;
+    }
+
+    body {
+      background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    h1 {
+      color: #2c3e50;
+      text-shadow: 2px 2px #fff;
+      margin-bottom: 10px;
+    }
+
+    .game-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      justify-content: center;
+      max-width: 900px;
+      width: 100%;
+    }
+
+    /* Ойын алаңы */
+    .board-card {
+      background: white;
+      padding: 15px;
+      border-radius: 20px;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(5, 70px);
+      grid-template-rows: repeat(5, 70px);
+      gap: 5px;
+      background-color: #34495e;
+      padding: 8px;
+      border-radius: 12px;
+    }
+
+    .cell {
+      background-color: #ecf0f1;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      position: relative;
+    }
+
+    .cell.target {
+      background-color: #ffeaa7;
+    }
+
+    .robot {
+      transition: all 0.3s ease;
+      display: inline-block;
+    }
+
+    /* Басқару панелі */
+    .controls-card {
+      background: white;
+      padding: 20px;
+      border-radius: 20px;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+      flex: 1;
+      min-width: 280px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    button {
+      padding: 12px 15px;
+      font-size: 16px;
+      font-weight: bold;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 4px #999;
+      transition: all 0.1s;
+    }
+
+    button:active {
+      box-shadow: 0 2px #666;
+      transform: translateY(2px);
+    }
+
+    .btn-cmd { background-color: #74b9ff; color: white; }
+    .btn-cmd:hover { background-color: #0984e3; }
+
+    .btn-start { background-color: #55efc4; color: #2d3436; grid-column: span 2; font-size: 18px; }
+    .btn-start:hover { background-color: #00b894; }
+
+    .btn-reset { background-color: #ff7675; color: white; grid-column: span 2; font-size: 16px; }
+    .btn-reset:hover { background-color: #d63031; }
+
+    /* Командалар тізімі */
+    .command-list {
+      background-color: #f1f2f6;
+      border: 2px dashed #b2bec3;
+      border-radius: 10px;
+      padding: 10px;
+      min-height: 80px;
+      max-height: 150px;
+      overflow-y: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-content: flex-start;
+    }
+
+    .cmd-badge {
+      background: #a29bfe;
+      color: white;
+      padding: 5px 10px;
+      border-radius: 15px;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Хабарламалар */
+    .message {
+      font-size: 18px;
+      font-weight: bold;
+      text-align: center;
+      min-height: 30px;
+    }
+    .msg-error { color: #d63031; }
+
+    /* Мерекелік модальды терезе (Жеңіс) */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.7);
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+    }
+
+    .modal-content {
+      background: white;
+      padding: 30px;
+      border-radius: 20px;
+      text-align: center;
+      animation: pop 0.3s ease-out;
+      max-width: 400px;
+    }
+
+    @keyframes pop {
+      0% { transform: scale(0.5); }
+      100% { transform: scale(1); }
+    }
+
+    /* SVG Шырша Анимациясы */
+    .tree-svg {
+      width: 150px;
+      height: 180px;
+      animation: glow 1s infinite alternate;
+    }
+
+    @keyframes glow {
+      from { filter: drop-shadow(0 0 5px #fdcb6e); }
+      to { filter: drop-shadow(0 0 20px #ffeaa7); }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🤖 Қадаммен жүретін робот</h1>
+
+  <div class="game-container">
+    <!-- Карта -->
+    <div class="board-card">
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <!-- Басқару -->
+    <div class="controls-card">
+      <h3>Команда таңдау:</h3>
+      <div class="btn-grid">
+        <button class="btn-cmd" onclick="addCommand('FORWARD')">⬆️ Алға 1 қадам</button>
+        <button class="btn-cmd" onclick="addCommand('BACKWARD')">⬇️ Артқа 1 қадам</button>
+        <button class="btn-cmd" onclick="addCommand('RIGHT')">↪️ Оңға бұрылу</button>
+        <button class="btn-cmd" onclick="addCommand('LEFT')">↩️ Солға бұрылу</button>
+        
+        <button class="btn-start" onclick="runCommands()">▶️ Іске қосу</button>
+        <button class="btn-reset" onclick="resetGame()">🔄 Қайта бастау</button>
+      </div>
+
+      <h4>Енгізілген командалар:</h4>
+      <div class="command-list" id="commandList"></div>
+      <div class="message" id="message"></div>
+    </div>
+  </div>
+
+  <!-- Жеңіс терезесі -->
+  <div class="modal" id="winModal">
+    <div class="modal-content">
+      <!-- SVG Шырша суреті -->
+      <svg class="tree-svg" viewBox="0 0 100 120">
+        <polygon points="50,10 20,40 35,40 10,70 30,70 5,100 95,100 70,70 90,70 65,40 80,40" fill="#2ecc71" />
+        <rect x="42" y="100" width="16" height="20" fill="#795548" />
+        <!-- Ойыншықтар -->
+        <circle cx="50" cy="20" r="4" fill="#e74c3c" />
+        <circle cx="30" cy="55" r="4" fill="#f1c40f" />
+        <circle cx="70" cy="55" r="4" fill="#e67e22" />
+        <circle cx="25" cy="85" r="5" fill="#9b59b6" />
+        <circle cx="75" cy="85" r="5" fill="#3498db" />
+        <polygon points="50,2 53,8 60,8 55,12 57,18 50,14 43,18 45,12 40,8 47,8" fill="#f1c40f" />
+      </svg>
+
+      <h2 style="color: #27ae60;">Жарайсың! 🎄</h2>
+      <p style="font-size: 18px;">Тапсырманы дұрыс орындадың!</p>
+      <button class="btn-start" style="width: 100%;" onclick="closeModal()">Қайта ойнау 🔄</button>
+    </div>
+  </div>
+
+  <script>
+    // 0: Солтүстік (⬆️), 1: Шығыс (➡️), 2: Оңтүстік (⬇️), 3: Батыс (⬅️)
+    const BOARD_SIZE = 5;
+    let robotState = { x: 0, y: 0, dir: 1 }; // Бастапқы бағыты оңға (Шығыс)
+    const targetState = { x: 4, y: 4 };
+
+    let commands = [];
+    let isRunning = false;
+
+    const gridEl = document.getElementById('grid');
+    const commandListEl = document.getElementById('commandList');
+    const messageEl = document.getElementById('message');
+    const winModal = document.getElementById('winModal');
+
+    // Торды құру
+    function createBoard() {
+      gridEl.innerHTML = '';
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          cell.id = `cell-${r}-${c}`;
+
+          // Мәре ұяшығы
+          if (r === targetState.y && c === targetState.x) {
+            cell.classList.add('target');
+            cell.innerHTML = '🎯';
+          }
+
+          gridEl.appendChild(cell);
+        }
+      }
+      renderRobot();
+    }
+
+    // Роботты визуализациялау
+    function renderRobot() {
+      // Бұрынғы роботты өшіру
+      document.querySelectorAll('.robot').forEach(el => el.remove());
+
+      const cell = document.getElementById(`cell-${robotState.y}-${robotState.x}`);
+      if (cell) {
+        const robot = document.createElement('span');
+        robot.className = 'robot';
+        robot.innerText = '🤖';
+        
+        // Бағытына қарай бұру
+        let angle = 0;
+        if (robotState.dir === 0) angle = -90; // Солтүстік
+        if (robotState.dir === 1) angle = 0;   // Шығыс
+        if (robotState.dir === 2) angle = 90;  // Оңтүстік
+        if (robotState.dir === 3) angle = 180; // Батыс
+
+        robot.style.transform = `rotate(${angle}deg)`;
+        cell.appendChild(robot);
+      }
+    }
+
+    // Команда қосу
+    function addCommand(cmd) {
+      if (isRunning) return;
+      commands.push(cmd);
+      renderCommands();
+    }
+
+    // Командалар тізімін көрсету
+    function renderCommands() {
+      commandListEl.innerHTML = '';
+      const labels = {
+        'FORWARD': '⬆️ Алға',
+        'BACKWARD': '⬇️ Артқа',
+        'RIGHT': '↪️ Оңға',
+        'LEFT': '↩️ Солға'
+      };
+
+      commands.forEach((cmd, idx) => {
+        const badge = document.createElement('div');
+        badge.className = 'cmd-badge';
+        badge.innerText = `${idx + 1}. ${labels[cmd]}`;
+        commandListEl.appendChild(badge);
+      });
+    }
+
+    // Командаларды қадаммен орындау
+    async function runCommands() {
+      if (isRunning || commands.length === 0) return;
+      isRunning = true;
+      messageEl.innerText = '';
+      messageEl.className = 'message';
+
+      for (let cmd of commands) {
+        await new Promise(resolve => setTimeout(resolve, 500)); // Қадамдар арасындағы кідіріс
+
+        if (cmd === 'RIGHT') {
+          robotState.dir = (robotState.dir + 1) % 4;
+        } else if (cmd === 'LEFT') {
+          robotState.dir = (robotState.dir + 3) % 4;
+        } else if (cmd === 'FORWARD' || cmd === 'BACKWARD') {
+          let step = (cmd === 'FORWARD') ? 1 : -1;
+          let newX = robotState.x;
+          let newY = robotState.y;
+
+          if (robotState.dir === 0) newY -= step; // Жоғары
+          if (robotState.dir === 1) newX += step; // Оңға
+          if (robotState.dir === 2) newY += step; // Төмен
+          if (robotState.dir === 3) newX -= step; // Солға
+
+          // Шекарадан шығып кетпеуін тексеру
+          if (newX < 0 || newX >= BOARD_SIZE || newY < 0 || newY >= BOARD_SIZE) {
+            messageEl.innerText = '❌ Қате болды! Робот алаңнан шығып кетті!';
+            messageEl.classList.add('msg-error');
+            isRunning = false;
+            return;
+          }
+
+          robotState.x = newX;
+          robotState.y = newY;
+        }
+
+        renderRobot();
+      }
+
+      // Ойын нәтижесін тексеру
+      setTimeout(() => {
+        if (robotState.x === targetState.x && robotState.y === targetState.y) {
+          winModal.style.display = 'flex';
+        } else {
+          messageEl.innerText = '❌ Қате болды! Робот мәреге жетпеді. Қайтадан байқап көр!';
+          messageEl.classList.add('msg-error');
+        }
+        isRunning = false;
+      }, 300);
+    }
+
+    // Ойынды бастапқы күйге келтіру
+    function resetGame() {
+      if (isRunning) return;
+      robotState = { x: 0, y: 0, dir: 1 };
+      commands = [];
+      messageEl.innerText = '';
+      renderCommands();
+      createBoard();
+    }
+
+    function closeModal() {
+      winModal.style.display = 'none';
+      resetGame();
+    }
+
+    // Алғашқы іске қосу
+    createBoard();
+  </script>
+</body>
+</html>
